@@ -113,6 +113,19 @@ class ReadmeTest(unittest.TestCase):
     def setUp(self):
         self.text = read("README.md")
 
+    def test_sample_figures_add_up(self):
+        sec = " ".join(readme_section(self.text, "How a stopped contribution is classified").split())
+        m = re.search(r"sample of (\d+) cancelled.*?(\d+) had stopped.*?(\d+) had been cancelled.*?and (\d+) had only", sec)
+        self.assertIsNotNone(m)
+        total, failed, chosen, unknown = map(int, m.groups())
+        self.assertEqual(failed + chosen + unknown, total)
+
+    def test_image_secret_claim(self):
+        sec = " ".join(readme_section(self.text, "How it runs").split())
+        self.assertNotIn("holds no secret", sec)
+        self.assertIn("no long-lived secret or stored credential", sec)
+        self.assertIn("short-lived `GITHUB_TOKEN`", sec)
+
     def test_run_the_image_section(self):
         sec = readme_section(self.text, "Run the image")
         mkdir_at = sec.index("mkdir -p site")

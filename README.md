@@ -29,7 +29,9 @@ the class comes from the order's own activity history, and the first rule that m
    It is counted on its own and never folded into another class.
 
 In a sample of 40 cancelled recurring contributions to webpack, 22 had stopped after failed
-charges and 17 had been cancelled by the contributor. The status said "cancelled" for all 40.
+charges, 17 had been cancelled by the contributor, and 1 had only a processed order in its
+history and could not be classified (unknown). None was paused. The status said "cancelled" for
+all 40.
 
 The full rules and their evidence are in `docs/decision-page.md`. The checkable criteria are
 in `docs/criteria.md`.
@@ -45,8 +47,8 @@ in `docs/criteria.md`.
   and the failure shows red in Actions.
 
 It uses only the Python 3.12 standard library, with no dependencies. The image runs as a
-non-root user and holds no secret: the only token is the `GITHUB_TOKEN` GitHub gives each
-workflow.
+non-root user and holds no long-lived secret or stored credential. Only the short-lived
+`GITHUB_TOKEN` that GitHub gives each workflow is available to it.
 
 ## Run the image
 
