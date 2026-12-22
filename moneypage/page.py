@@ -2,7 +2,9 @@
 
 from html import escape
 
-from moneypage import classify, figures
+from moneypage import classify, figures, leak
+
+TITLE = "Money that slips away"
 
 CLASS_TITLES = {
     classify.CHARGE_FAILED: "Charge failed",
@@ -31,11 +33,15 @@ def _link(url):
     return '<a href="%s">Source on opencollective.com</a>' % _e(url)
 
 
-def _tx_row(t, currency):
-    return "<li>%s · %s · %s · %s · %s</li>" % (
+def _tx_text(t, currency):
+    return "%s · %s · %s · %s · %s" % (
         _e(t["id"]), _e(t["kind"]), _e(t["type"]), _e(t["createdAt"]),
         _e(money(t["amount"]["valueInCents"], currency)),
     )
+
+
+def _tx_row(t, currency):
+    return "<li>%s</li>" % _tx_text(t, currency)
 
 
 def _order_text(o, currency):
@@ -80,6 +86,58 @@ def _stopped_figure(snap, cur):
     return _details("figure-stopped", "Stopped recurring: %d" % total, body)
 
 
+def _percent(share):
+    return "%.1f%%" % (float(share) * 100)
+
+
+def _fee_share_section(fl, cur):
+    items = [
+        "<li>%s · fees %s · share %s</li>" % (
+            _tx_text(s.contribution, cur), _e(money(s.fee_cents, cur)), _e(_percent(s.share)))
+        for s in fl.over
+    ]
+    summary = "Lost more than 20%% to fees: %d of %d contributions, %s in fees" % (
+        len(fl.over), fl.contributions, _e(money(fl.fees_cents, cur)))
+    body = "<p>%s</p>\n%s" % (_e(leak.FEE_SHARE_DEFINITION), _ul(items))
+    return _details("leak-fee-share", summary, body)
+
+
+def _stopped_monthly_section(sm, cur):
+    inner = []
+    for cls in classify.CLASSES:
+        items = [
+            "<li>%s · per month %s</li>" % (_order_text(o, cur), _e(money(c, cur)))
+            for o, c in sm.by_class[cls]
+        ]
+        inner.append(_details(
+            "monthly-" + cls.lower().replace("_", "-"),
+            "%s: %s per month" % (_e(CLASS_TITLES[cls]), _e(money(sm.class_cents(cls), cur))),
+            _ul(items)))
+    not_counted = "<h3>Listed, not counted</h3>\n" + _ul([
+        "<li>%s · %s</li>" % (_order_text(o, cur), _e(why)) for o, why in sm.not_counted
+    ])
+    summary = "Stopped arriving: %s per month, %s of it from failed charges" % (
+        _e(money(sm.total_cents(), cur)), _e(money(leak.recoverable_cents(sm), cur)))
+    body = "<p>%s</p>\n%s\n%s" % (_e(leak.STOPPED_MONTHLY_DEFINITION), "\n".join(inner), not_counted)
+    return _details("leak-stopped-monthly", summary, body)
+
+
+def headline(snap):
+    """The page's first line: where the money slipped away over the period."""
+    cur = snap["header"]["currency"]
+    sm = leak.stopped_monthly(snap)
+    return (
+        "Over the period: %s promised, %s came in, %s lost to fees, and %s per month "
+        "stopped arriving, %s of it from failed charges, money that may still be recoverable."
+    ) % (
+        money(figures.promised(snap).total_cents, cur),
+        money(figures.came_in(snap).total_cents, cur),
+        money(figures.fees(snap).total_cents, cur),
+        money(sm.total_cents(), cur),
+        money(leak.recoverable_cents(sm), cur),
+    )
+
+
 def render(snap):
     h = snap["header"]
     cur = h["currency"]
@@ -87,6 +145,9 @@ def render(snap):
     fee = figures.fees(snap)
     prom = figures.promised(snap)
     parts = [
+        '<p id="headline"><strong>%s</strong></p>' % _e(headline(snap)),
+        _fee_share_section(leak.fee_leak(snap), cur),
+        _stopped_monthly_section(leak.stopped_monthly(snap), cur),
         _simple_figure("figure-came-in", "Came in", came, [_tx_row(t, cur) for t in came.rows]),
         _simple_figure("figure-fees", "Fees", fee, [_tx_row(f, cur) for f, _ in fee.rows]),
         _simple_figure("figure-promised", "Promised", prom, [
@@ -105,10 +166,10 @@ def render(snap):
     parts.append("<h2>Promised, defined</h2>\n<p>%s</p>" % _e(figures.PROMISED_DEFINITION))
     period = h["period"]
     head = (
-        "<h1>Money page</h1>\n"
+        "<h1>" + _e(TITLE) + "</h1>\n"
         "<p>Source: Open Collective, snapshot fetched %s, period %s to %s, amounts in %s.</p>"
     ) % (_e(h["fetched_at"]), _e(period["from"]), _e(period["to"]), _e(cur))
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-        "<title>Money page</title>\n</head>\n<body>\n%s\n%s\n</body>\n</html>\n"
-    ) % (head, "\n".join(parts))
+        "<title>%s</title>\n</head>\n<body>\n%s\n%s\n</body>\n</html>\n"
+    ) % (_e(TITLE), head, "\n".join(parts))
