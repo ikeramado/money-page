@@ -123,6 +123,19 @@ class DailyWorkflowTest(unittest.TestCase):
         self.assertNotIn("continue-on-error", after)
         self.assertEqual(secrets_in(text), {"GITHUB_TOKEN"})
 
+    def test_publishes_only_after_a_successful_build_on_main(self):
+        self.assertRegex(
+            self.text,
+            r"(?m)^  workflow_run:\n    workflows: \[build\]\n"
+            r"    types: \[completed\]\n    branches: \[main\]\n",
+        )
+        job = self.text[self.text.index("  publish:"):]
+        self.assertRegex(
+            job,
+            r"(?m)^    if: github\.event_name != 'workflow_run' \|\| "
+            r"github\.event\.workflow_run\.conclusion == 'success'\n",
+        )
+
 
 class ReadmeTest(unittest.TestCase):
     def setUp(self):
