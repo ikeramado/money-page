@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from moneypage import fetch, snapshot
@@ -116,6 +117,24 @@ class FetchTest(unittest.TestCase):
         self.run_fetch(script)
         self.assertEqual(len(self.sleeps), 3)
         self.assertEqual(self.sleeps, [70, 70, 70])
+
+    def test_endless_pages_stop_at_max_pages(self):
+        endless = {"data": {"account": {"transactions": {
+            "totalCount": 10 ** 9, "nodes": [{"id": "t"}]}}}}
+        with unittest.mock.patch.object(fetch, "MAX_PAGES", 3):
+            with self.assertRaises(fetch.FetchError) as ctx:
+                self.run_fetch(lambda n, name, offset: ({}, json.dumps(endless).encode()))
+        self.assertEqual(self.server.count("transactions"), 3)
+        self.assertIn("transactions", str(ctx.exception))
+        self.assertIn("offset 3", str(ctx.exception))
+        self.assertFalse(self.path.exists())
+
+    def test_bad_total_count_raises_fetch_error(self):
+        bad = {"data": {"account": {"transactions": {"totalCount": None, "nodes": []}}}}
+        with self.assertRaises(fetch.FetchError) as ctx:
+            self.run_fetch(lambda n, name, offset: ({}, json.dumps(bad).encode()))
+        self.assertIn("offset 0", str(ctx.exception))
+        self.assertFalse(self.path.exists())
 
     def test_selected_fields(self):
         self.assertNotIn("slug", fetch.selected_fields(

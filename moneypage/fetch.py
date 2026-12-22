@@ -5,6 +5,7 @@ every page is in, and then the snapshot is replaced atomically.
 """
 
 import datetime
+import http.client
 import json
 import re
 import sys
@@ -21,6 +22,7 @@ TRIES_PER_REQUEST = 5
 MAX_WAIT_SECONDS = 70
 DEFAULT_FAILURE_WAIT_SECONDS = 5  # when a failed response names no reset
 PAGE_SIZE = 100
+MAX_PAGES = 1000  # pages per query; reaching it raises FetchError
 REQUEST_TIMEOUT_SECONDS = 60
 PERIOD_DAYS = 365
 
@@ -153,7 +155,7 @@ def _request(name, query, variables, offset, endpoint, urlopen, sleep, now, log)
         except urllib.error.HTTPError as e:
             headers = e.headers
             last = "HTTP %s" % e.code
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             last = "connection error: %s" % e
         log("request %s offset %d try %d: %s" % (name, offset, attempt,
                                                  "ok" if data is not None else last))
@@ -172,7 +174,7 @@ def _paginate(name, extra, collective, endpoint, urlopen, sleep, now, log):
     query = QUERIES[name]
     nodes = []
     offset = 0
-    while True:
+    for _ in range(MAX_PAGES):
         variables = dict(extra, slug=collective, limit=PAGE_SIZE, offset=offset)
         data = _request(name, query, variables, offset, endpoint, urlopen, sleep, now, log)
         try:
@@ -180,12 +182,17 @@ def _paginate(name, extra, collective, endpoint, urlopen, sleep, now, log):
             page = connection["nodes"]
             total = connection["totalCount"]
         except (KeyError, TypeError):
+            page = total = None
+        if (not isinstance(page, list) or isinstance(total, bool)
+                or not isinstance(total, int)):
             raise FetchError("query %s at offset %d: response has no %s page"
                              % (name, offset, name))
         nodes.extend(page)
         offset += len(page)
         if not page or offset >= total:
             return nodes
+    raise FetchError("query %s at offset %d: stopped after %d pages"
+                     % (name, offset, MAX_PAGES))
 
 
 def _amount(node):
