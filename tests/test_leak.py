@@ -49,11 +49,14 @@ class FeeShareTest(unittest.TestCase):
             tx("c30", "CONTRIBUTION", "CREDIT", "g30", 1000),        # 30%, two fees
             tx("f30a", "PAYMENT_PROCESSOR_FEE", "DEBIT", "g30", -100),
             tx("f30b", "HOST_FEE", "DEBIT", "g30", -200),
+            tx("czero", "CONTRIBUTION", "CREDIT", "gz", 0),          # amount 0: no share
+            tx("fzero", "HOST_FEE", "DEBIT", "gz", -50),
         ]}
 
     def test_shares_sum_every_fee_of_the_group(self):
         shares = {s.contribution["id"]: s for s in leak.fee_shares(self.snap)}
         self.assertEqual(len(shares), 3)
+        self.assertNotIn("czero", shares)
         self.assertEqual(shares["c0"].share, 0)
         self.assertEqual(shares["c20"].share, Fraction(1, 5))
         self.assertEqual(shares["c30"].fee_cents, 300)
