@@ -1,0 +1,31 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: |
+          IMAGE="ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
+      - name: Run the tests in the image
+        run: |
+          IMAGE="ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          docker run --rm -v "$PWD/tests:/app/tests:ro" -v "$PWD/docs:/app/docs:ro" -v "$PWD/Dockerfile:/app/Dockerfile:ro" -v "$PWD/.github/workflows:/app/.github/workflows:ro" -v "$PWD/README.md:/app/README.md:ro" --entrypoint python "$IMAGE:${{ github.sha }}" -m unittest discover -s tests -t .
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Push the image
+        run: |
+          IMAGE="ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
