@@ -124,8 +124,10 @@ ceiling, the work stops at what is proved.
 - **"Promised".** Pledges, recurring amounts and one-time orders do not add up the same way.
   Fix one definition: the sum of each recurring order's amount per frequency over the period,
   plus one-time orders created in it. Write it on the page.
-- **Currencies.** Transactions can be in several currencies. Show the collective's own currency
-  and the API's converted amounts; do not build our own exchange rates.
+- **Currencies.** Transactions can be in several currencies. Every figure is in the collective's
+  own currency, and a row in another currency stops the build with an error naming the row; no
+  amount is converted and no exchange rate is built. webpack's transactions were all in USD on
+  2026-12-21. If a collective needs another currency, converting is its own decision.
 - **Refunds and disputes** change "what came in". Count them as their own movements and do not
   net them silently.
 - **Who cancelled.** The rule above matches the activity's `individual` against the order's

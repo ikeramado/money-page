@@ -204,3 +204,29 @@ class PageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CurrencyTest(unittest.TestCase):
+    """A row in another currency stops the build, even one that enters no figure."""
+
+    def setUp(self):
+        self.snap = load(FIXTURE)
+        self.assertEqual(self.snap["header"]["currency"], "USD")
+        self.assertTrue(page.render(self.snap))
+
+    def test_refund_in_another_currency_stops_the_build(self):
+        refunds = [t for t in self.snap["transactions"] if t["isRefund"]]
+        self.assertTrue(refunds)
+        refunds[0]["amount"]["currency"] = "EUR"
+        with self.assertRaises(ValueError) as cm:
+            page.render(self.snap)
+        self.assertIn(str(refunds[0]["id"]), str(cm.exception))
+
+    def test_stopped_order_in_another_currency_stops_the_build(self):
+        empty = [o for o in self.snap["orders"]
+                 if classify.is_stopped(o) and not o["activities"]]
+        self.assertTrue(empty)
+        empty[0]["amount"]["currency"] = "EUR"
+        with self.assertRaises(ValueError) as cm:
+            page.render(self.snap)
+        self.assertIn(str(empty[0]["id"]), str(cm.exception))

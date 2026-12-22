@@ -142,6 +142,7 @@ def headline(snap):
 
 
 def render(snap):
+    figures.check_currencies(snap)
     h = snap["header"]
     cur = h["currency"]
     came = figures.came_in(snap)
