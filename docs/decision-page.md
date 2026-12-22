@@ -60,10 +60,10 @@ Guesses, not yet checked:
   - *Cancelled by choice*: the last activity is `SUBSCRIPTION_CANCELED`, its `individual` id
     equals the order's `fromAccount` or `createdByAccount` id, and no failed payment comes after
     the last `ORDER_PROCESSED`.
-  - *Paused*: status PAUSED and at least one activity. A PAUSED order with an empty history is
-    Unknown.
-  - *Unknown*: anything else. That includes an empty history, and a `SUBSCRIPTION_CANCELED` by
-    anyone other than the contributor, such as an admin.
+  - *Paused*: status PAUSED, at least one activity, and the last activity is not
+    `SUBSCRIPTION_CANCELED`.
+  - *Unknown*: anything else, whatever the status. That includes an empty history, and a last
+    activity `SUBSCRIPTION_CANCELED` by anyone other than the contributor, such as an admin.
 
   Unknown is shown as its own count, never folded into another. Each class opens the orders and
   activities that put an order in it.
