@@ -5,7 +5,7 @@ import re
 import unittest
 from html.parser import HTMLParser
 
-from moneypage import classify, figures, page
+from moneypage import classify, figures, leak, page
 
 HERE = os.path.dirname(__file__)
 FIXTURE = os.path.join(HERE, "fixtures", "snapshot.json")
@@ -226,6 +226,74 @@ class CurrencyTest(unittest.TestCase):
         with self.assertRaises(ValueError) as cm:
             page.render(self.snap)
         self.assertIn(str(empty[0]["id"]), str(cm.exception))
+
+
+class OverviewTest(unittest.TestCase):
+    """The styled overview: tiles and bars restate the figures, with no external asset."""
+
+    def setUp(self):
+        self.snap = load(FIXTURE)
+        self.html = page.render(self.snap)
+        self.cur = self.snap["header"]["currency"]
+
+    def test_grouped_rounds_and_separates_thousands(self):
+        self.assertEqual(page.grouped(12296114, "USD"), "122,961 USD")
+        self.assertEqual(page.grouped(150, "USD"), "2 USD")
+        self.assertEqual(page.grouped(-149, "USD"), "-1 USD")
+
+    def tiles(self):
+        found = re.findall(
+            r'<li class="tile"><div class="label">(.*?)</div><div class="value">(.*?)</div>',
+            self.html)
+        return dict(found)
+
+    def test_tiles_equal_the_figures(self):
+        tiles = self.tiles()
+        self.assertEqual(len(tiles), 6)
+        sm = leak.stopped_monthly(self.snap)
+        fl = leak.fee_leak(self.snap)
+        self.assertEqual(tiles["Promised"],
+                         page.grouped(figures.promised(self.snap).total_cents, self.cur))
+        self.assertEqual(tiles["Came in"],
+                         page.grouped(figures.came_in(self.snap).total_cents, self.cur))
+        self.assertEqual(tiles["Lost to fees"],
+                         page.grouped(figures.fees(self.snap).total_cents, self.cur))
+        self.assertEqual(tiles["Stopped arriving"],
+                         page.grouped(sm.total_cents(), self.cur) + " /mo")
+        self.assertEqual(tiles["From failed charges"],
+                         page.grouped(leak.recoverable_cents(sm), self.cur) + " /mo")
+        self.assertEqual(tiles["Over 20% lost to fees"],
+                         "%d of %d" % (len(fl.over), fl.contributions))
+
+    def bar(self, label):
+        m = re.search(r'<div class="bar" role="img" aria-label="%s">(.*?)</div>'
+                      % re.escape(label), self.html)
+        self.assertIsNotNone(m, label)
+        return [int(w) for w in re.findall(r"flex: (\d+) 1 0", m.group(1))]
+
+    def test_fee_bar_splits_what_came_in(self):
+        came = figures.came_in(self.snap).total_cents
+        fee = figures.fees(self.snap).total_cents
+        self.assertGreater(fee, 0)
+        self.assertEqual(self.bar("Where the money that came in went"), [came - fee, fee])
+
+    def test_stopped_bar_splits_by_class(self):
+        sm = leak.stopped_monthly(self.snap)
+        widths = self.bar("Why monthly money stopped arriving")
+        expected = [sm.class_cents(c) for c in classify.CLASSES if sm.class_cents(c) > 0]
+        self.assertGreaterEqual(len(expected), 2)
+        self.assertEqual(widths, expected)
+
+    def test_overview_comes_after_the_headline_and_before_the_details(self):
+        i = self.html.index('<p id="headline">')
+        j = self.html.index('<ul class="tiles">')
+        self.assertLess(i, j)
+        self.assertLess(j, self.html.index("<details"))
+
+    def test_styled_without_any_external_asset(self):
+        self.assertIn("<style>", self.html)
+        self.assertNotIn("<script", self.html)
+        self.assertIsNone(re.search(r'<link\b|\ssrc=|@import|url\(', self.html))
 
 
 if __name__ == "__main__":
