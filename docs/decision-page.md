@@ -101,9 +101,10 @@ Guesses, not yet checked:
   - On each push to main, a GitHub Actions workflow builds one Docker image from the repo, runs
     the tests inside it, and pushes it to GitHub Container Registry (`ghcr.io`), tagged with the
     commit and `latest`.
-  - Once a day, and by hand when wanted, a second workflow runs that image. The image fetches a
-    snapshot, builds the page into a folder, and the workflow publishes the folder to GitHub
-    Pages. The public URL is the proof the client sees.
+  - Once a day, by hand when wanted, and after each build on main that succeeded, a second
+    workflow runs that image, so a push never publishes with the image it replaces. The image
+    fetches a snapshot, builds the page into a folder, and the workflow publishes the folder to
+    GitHub Pages. The public URL is the proof the client sees.
   - A failed fetch (C8) fails the job before it publishes, so the page online stays as it was
     and the failure shows red in Actions.
   - The same image runs anywhere with `docker run`, and writes the built page to a mounted

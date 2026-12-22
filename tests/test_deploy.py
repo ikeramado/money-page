@@ -123,6 +123,31 @@ class DailyWorkflowTest(unittest.TestCase):
         self.assertNotIn("continue-on-error", after)
         self.assertEqual(secrets_in(text), {"GITHUB_TOKEN"})
 
+    def test_publishes_only_after_a_successful_build_on_main(self):
+        self.assertRegex(
+            self.text,
+            r"(?m)^  workflow_run:\n    workflows: \[build\]\n"
+            r"    types: \[completed\]\n    branches: \[main\]\n",
+        )
+        job = self.text[self.text.index("  publish:"):]
+        self.assertRegex(
+            job,
+            r"(?m)^    if: github\.event_name != 'workflow_run' \|\| "
+            r"github\.event\.workflow_run\.conclusion == 'success'\n",
+        )
+
+
+    def test_build_trigger_runs_the_image_of_the_built_commit(self):
+        self.assertRegex(
+            self.text,
+            r"(?m)^          TAG: \$\{\{ github\.event_name == 'workflow_run' "
+            r"&& github\.event\.workflow_run\.head_sha \|\| 'latest' \}\}\n",
+        )
+        run_line = [l for l in self.text.splitlines() if "docker run" in l]
+        self.assertEqual(len(run_line), 1)
+        self.assertTrue(run_line[0].rstrip().endswith('"$IMAGE:$TAG"'))
+        self.assertNotIn(":latest", run_line[0])
+
 
 class ReadmeTest(unittest.TestCase):
     def setUp(self):
