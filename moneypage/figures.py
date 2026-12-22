@@ -35,6 +35,16 @@ def _check_currency(snap, row_id, amount):
         )
 
 
+def check_currencies(snap):
+    """Refuse a snapshot holding any transaction or order in another currency.
+
+    The page labels every amount with the header's currency, so one row in
+    another currency would be shown with the wrong unit. Nothing is converted.
+    """
+    for row in snap["transactions"] + snap["orders"]:
+        _check_currency(snap, row["id"], row["amount"])
+
+
 def _transactions_url(snap):
     return "https://opencollective.com/%s/transactions" % snap["header"]["collective"]
 
