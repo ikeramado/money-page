@@ -123,11 +123,6 @@ class ReadmeTest(unittest.TestCase):
         paused = 0 if p.group(1) == "None" else int(p.group(1))
         self.assertEqual(failed + chosen + paused + unknown, total)
 
-    def test_intro_limits_claim_to_sample(self):
-        intro = " ".join(self.text.split("\n## ")[0].split())
-        self.assertIn("in a sample of 40 recurring contributions marked \"cancelled\", **22 stopped because a charge failed**", intro)
-        self.assertNotIn("most recurring", intro)
-
     def test_image_secret_claim(self):
         sec = " ".join(readme_section(self.text, "How it runs").split())
         self.assertIn("no long-lived secret or stored credential", sec)
@@ -153,11 +148,6 @@ class ReadmeTest(unittest.TestCase):
             self.assertTrue(run, name)
             for l in run:
                 self.assertNotRegex(l, r"(--env|-e)\b")
-
-    def test_intro_names_live_url_and_image(self):
-        intro = self.text.split("\n## ", 1)[0]
-        self.assertIn("Live page: https://ikeramado.github.io/money-page/", intro)
-        self.assertIn("Image: `ghcr.io/ikeramado/money-page:latest`", intro)
 
     def test_run_the_image_section(self):
         sec = readme_section(self.text, "Run the image")

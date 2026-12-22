@@ -4,10 +4,12 @@ Between what a project is promised and what reaches its bank, money slips away i
 fees, and recurring payments that stop. This page shows both for a real Open Collective
 project (webpack), from public data, refreshed daily.
 
-In webpack's 1,000 most recent transactions (checked 2026-12-21), **187 of 326 contributions
-lost more than 20% of their amount to fees**. And in a sample of 40 recurring
-contributions marked "cancelled", **22 stopped because a charge failed**, not by choice.
-That is money that may still be recoverable, but the status alone hides it.
+What prompted it, in a check made once on 2026-12-21 and not updated by the page: in webpack's
+1,000 most recent transactions, **187 of 326 contributions lost more than 20% of their amount
+to fees**. In a sample of 40 recurring contributions marked "cancelled", **22 stopped because a
+charge failed**, not by choice. That is money that may still be recoverable, but the status
+alone hides it. The page computes its own, current figures each day; the method and the
+evidence for these two are in `docs/decision-page.md`.
 
 The page opens with one headline over the last 365 days: promised, came in, lost to fees, and
 stopped arriving per month, with the part from failed charges. Below it:
@@ -30,7 +32,8 @@ Every figure opens the movements that add up to it, and links back to its source
 opencollective.com. The data is real, read from Open Collective's public GraphQL API with no
 key. No person's name, slug, avatar, email or logo is fetched, stored or shown.
 
-Live page: https://ikeramado.github.io/money-page/ (published by the daily workflow).
+Live page: https://ikeramado.github.io/money-page/, once the daily workflow has published it
+(see the one-time setup below).
 
 Image: `ghcr.io/ikeramado/money-page:latest`, the Docker image that builds the page (see
 "Run the image" below).
