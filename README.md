@@ -1,20 +1,42 @@
-# Money page
+# Money that slips away
 
-For one Open Collective project (webpack), a single static page answers four questions:
+Between what a project is promised and what reaches its bank, money slips away in two places:
+fees, and recurring payments that stop. This page shows both for a real Open Collective
+project (webpack), from public data, refreshed daily.
 
+What prompted it, in a check made once on 2026-12-21 and not updated by the page: in webpack's
+1,000 most recent transactions, **187 of 326 contributions lost more than 20% of their amount
+to fees**. In a sample of 40 recurring contributions marked "cancelled", **22 stopped because a
+charge failed**, not by choice. That is money that may still be recoverable, but the status
+alone hides it. The page computes its own, current figures each day; the method and the
+evidence for these two are in `docs/decision-page.md`.
+
+The page opens with one headline over the last 365 days: promised, came in, lost to fees, and
+stopped arriving per month, with the part from failed charges. Below it:
+
+- **Fee share.** How many contributions lost more than 20% to fees, out of how many, and each
+  one with its share.
+- **Stopped per month.** The monthly amount of recurring contributions that stopped in the
+  period, split into *charge failed*, *cancelled by choice*, *paused* and *unknown*.
 - **How much was promised.** Active recurring contributions over a year, plus the one-time
   contributions made in it.
 - **How much came in.** The contributions actually received.
 - **How much went to fees.** Payment processor and host fees, each shown beside the
   contribution it was taken from.
-- **Which recurring contributions stopped.** Split into *charge failed*, *cancelled by choice*,
-  *paused* and *unknown*.
+
+The same questions apply to any business that charges through Stripe or another processor: how
+much do fees take, and how much revenue stops because a card failed rather than because a
+customer left?
 
 Every figure opens the movements that add up to it, and links back to its source on
 opencollective.com. The data is real, read from Open Collective's public GraphQL API with no
 key. No person's name, slug, avatar, email or logo is fetched, stored or shown.
 
-Live page: `https://<owner>.github.io/<repo>/`, once the one-time setup below is done.
+Live page: https://ikeramado.github.io/money-page/, once the daily workflow has published it
+(see the one-time setup below).
+
+Image: `ghcr.io/ikeramado/money-page:latest`, the Docker image that builds the page (see
+"Run the image" below).
 
 ## How a stopped contribution is classified
 
@@ -56,7 +78,7 @@ The same image runs anywhere Docker does:
 
 ```
 mkdir -p site
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/site:/out" ghcr.io/<owner>/<repo>:latest
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/site:/out" ghcr.io/ikeramado/money-page:latest
 ```
 
 Serve the folder:
