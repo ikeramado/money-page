@@ -47,8 +47,10 @@ webpack as the sample collective:
   - §11 and §8 forbid publishing third parties' personal information.
   - The ToS says nothing about rate limits. The API documentation was not read: the fetch was
     refused.
-- Checked by the owner before step 0: in webpack's last 1,000 transactions, 187 of 326
-  contributions lost more than 20% of their amount to fees.
+- Fee share, checked against the API on 2026-12-21: webpack's 1,000 most recent transactions
+  (any kind, no key, the same `group` join as the fees above) hold 326 contributions with a
+  positive amount, all in USD. 187 of them lost more than 20% of their amount to the fees of
+  their own group. The owner had found the same 187 of 326 before step 0.
 
 Guesses, not yet checked:
 
@@ -82,9 +84,11 @@ Guesses, not yet checked:
 - **Where the money slips away.** The page opens with one headline over the 365-day period:
   promised, came in, lost to fees, and stopped arriving per month. Then three measures:
   - *Fee share per contribution*: the sum of the fees whose `group` matches the contribution,
-    divided by the contribution's amount. The page shows how many contributions lost more than
-    20%, and the fees those contributions paid. The 20% threshold is fixed, and the page states
-    it.
+    divided by the contribution's amount, both in the collective's currency. A figure with
+    another currency is refused, as it is everywhere else. The contributions are those of
+    "came in" with an amount above 0; a contribution of 0 has no share and is left out. The page
+    shows how many of them lost more than 20%, out of all of them, and the fees those
+    contributions paid. The 20% threshold is fixed, and the page states it.
   - *Stopped per month*: each stopped recurring order counts at its monthly amount (MONTHLY as
     is, QUARTERLY divided by 3, YEARLY divided by 12, rounded down to the cent). Only orders
     whose last activity falls in the period count. Orders with an empty history are listed but
@@ -152,7 +156,8 @@ ceiling, the work stops at what is proved.
 ## Decision
 
 **Go**, for one collective (webpack), told as where the money slips away, from a snapshot of the public API, built as a Docker image
-on GitHub Actions and published daily to GitHub Pages. The two open questions
-are settled above as rules the criteria check. Still for the human: whether to ask Open
+on GitHub Actions and published daily to GitHub Pages. The open questions (how to tell a failed
+charge from a chosen cancellation, the terms of use, and how to measure what slips away) are
+settled above as rules the criteria check. Still for the human: whether to ask Open
 Collective about the portfolio use before showing the page to a client, and, once, making the
 GitHub repo public and setting its Pages source to GitHub Actions.
