@@ -202,10 +202,6 @@ class PageTest(unittest.TestCase):
         self.assertIn("&lt;i&gt;x&lt;/i&gt;", out)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CurrencyTest(unittest.TestCase):
     """A row in another currency stops the build, even one that enters no figure."""
 
@@ -230,3 +226,7 @@ class CurrencyTest(unittest.TestCase):
         with self.assertRaises(ValueError) as cm:
             page.render(self.snap)
         self.assertIn(str(empty[0]["id"]), str(cm.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
