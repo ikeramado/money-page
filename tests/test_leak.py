@@ -128,8 +128,14 @@ class HeadlineTest(unittest.TestCase):
             sm.total_cents(),
             leak.recoverable_cents(sm),
         ]
-        amounts = re.findall(r"-?\d+\.\d\d " + cur, text)
+        amounts = re.findall(r"-?\d{1,3}(?:,\d{3})*\.\d\d " + cur, text)
+        self.assertEqual(len(amounts), 5)
         self.assertEqual(amounts, [page.money(c, cur) for c in expected])
+
+    def test_money_groups_thousands(self):
+        self.assertEqual(page.money(123456789, "USD"), "1,234,567.89 USD")
+        self.assertEqual(page.money(-100000, "USD"), "-1,000.00 USD")
+        self.assertEqual(page.money(99999, "USD"), "999.99 USD")
 
     def test_each_headline_number_equals_its_section(self):
         cur = self.snap["header"]["currency"]
@@ -143,7 +149,7 @@ class HeadlineTest(unittest.TestCase):
     def test_fee_share_section_lists_exactly_the_counted_rows(self):
         fl = leak.fee_leak(self.snap)
         self.assertIn("Lost more than 20%% to fees: %s of %s contributions" % (
-            len(fl.over), fl.contributions), self.html)
+            page._count(len(fl.over)), page._count(fl.contributions)), self.html)
         sec = re.search(r'<details id="leak-fee-share">(.*?)</details>', self.html, re.S).group(1)
         self.assertEqual(sec.count("<li>"), len(fl.over))
 
