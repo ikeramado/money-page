@@ -1,8 +1,56 @@
 # Money page
 
-A static page built from a snapshot of the data, with the date of the snapshot on it. The image fetches the data, builds the page and writes it to a folder.
+For one Open Collective project (webpack), a single static page answers four questions:
+
+- **How much was promised.** Active recurring contributions over a year, plus the one-time
+  contributions made in it.
+- **How much came in.** The contributions actually received.
+- **How much went to fees.** Payment processor and host fees, each shown beside the
+  contribution it was taken from.
+- **Which recurring contributions stopped.** Split into *charge failed*, *cancelled by choice*,
+  *paused* and *unknown*.
+
+Every figure opens the movements that add up to it, and links back to its source on
+opencollective.com. The data is real, read from Open Collective's public GraphQL API with no
+key. No person's name, slug, avatar, email or logo is fetched, stored or shown.
+
+Live page: `https://<owner>.github.io/<repo>/`, once the one-time setup below is done.
+
+## How a stopped contribution is classified
+
+The order's status alone cannot tell a failed charge from a contributor who chose to leave, so
+the class comes from the order's own activity history, and the first rule that matches wins:
+
+1. **Charge failed:** the last activity is a failed payment, whatever the status.
+2. **Cancelled by choice:** the last activity is a cancellation made by the contributor, with
+   no failed payment since the last successful charge.
+3. **Paused:** paused, with some history, and not ending in a cancellation.
+4. **Unknown:** everything else, such as an empty history or a cancellation by someone else.
+   It is counted on its own and never folded into another class.
+
+In a sample of 40 cancelled recurring contributions to webpack, 22 had stopped after failed
+charges and 17 had been cancelled by the contributor. The status said "cancelled" for all 40.
+
+The full rules and their evidence are in `docs/decision-page.md`. The checkable criteria are
+in `docs/criteria.md`.
+
+## How it runs
+
+- **On each push to main**, GitHub Actions builds the Docker image, runs the test suite
+  inside it, and only then pushes it to `ghcr.io`, tagged with the commit and `latest`.
+- **Once a day**, a second workflow runs that image. The image fetches a fresh snapshot within
+  the API's rate limit (10 requests a minute without a key), builds the page and publishes it
+  to GitHub Pages.
+- **When the fetch fails**, the run stops before publishing. The page online stays as it was,
+  and the failure shows red in Actions.
+
+It uses only the Python 3.12 standard library, with no dependencies. The image runs as a
+non-root user and holds no secret: the only token is the `GITHUB_TOKEN` GitHub gives each
+workflow.
 
 ## Run the image
+
+The same image runs anywhere Docker does:
 
 ```
 mkdir -p site
@@ -13,6 +61,12 @@ Serve the folder:
 
 ```
 python -m http.server -d site
+```
+
+To build from a snapshot you already have, without fetching:
+
+```
+python -m moneypage build --snapshot snapshot.json --out site
 ```
 
 ## Run the tests
