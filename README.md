@@ -5,8 +5,8 @@ fees, and recurring payments that stop. This page shows both for a real Open Col
 project (webpack), from public data, refreshed daily.
 
 In webpack's 1,000 most recent transactions (checked 2026-12-21), **187 of 326 contributions
-lost more than 20% of their amount to fees**. And most recurring contributions marked
-"cancelled" did not leave by choice. In a sample of 40, **22 stopped because a charge failed**.
+lost more than 20% of their amount to fees**. And in a sample of 40 recurring
+contributions marked "cancelled", **22 stopped because a charge failed**, not by choice.
 That is money that may still be recoverable, but the status alone hides it.
 
 The page opens with one headline over the last 365 days: promised, came in, lost to fees, and
