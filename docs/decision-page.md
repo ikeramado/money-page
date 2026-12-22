@@ -14,8 +14,9 @@ through Stripe, so it has to show a method that carries over to a Stripe account
 Checked against `https://api.opencollective.com/graphql/v2` with no key on 2026-12-21, using
 webpack as the sample collective:
 
-- The API answers without a key. Every response carries `x-ratelimit-limit: 10`, and a burst of
-  about ten queries in a row got empty bodies with `x-ratelimit-remaining: 0`.
+- The API answers without a key. Every response carries `x-ratelimit-limit: 10` and an
+  `x-ratelimit-reset` about 60 seconds ahead. A burst of about ten queries in a row got empty
+  bodies with `x-ratelimit-remaining: 0`, and a query sent after the reset was answered again.
 - Fees are separate transactions (`PAYMENT_PROCESSOR_FEE`, `HOST_FEE`) joined to their
   contribution by `group`.
 - webpack has 53,472 transactions, 144 active contributions, and 1,365 orders in ERROR, PAUSED,
@@ -25,10 +26,11 @@ webpack as the sample collective:
   list of lapsed statuses above, but it is where most lapsed recurring contributions are.
 - Each order has an `activities` list. A sample of the 40 most recent CANCELLED recurring
   orders:
-  - 22 have `PAYMENT_FAILED` and no `SUBSCRIPTION_CANCELED`. The platform stopped them after
-    failed charges.
-  - 17 have `SUBSCRIPTION_CANCELED` carrying an `individual`, with no failure before it.
-    Someone cancelled on purpose.
+  - 22 have no `SUBSCRIPTION_CANCELED`, and their last activity by `createdAt` is
+    `PAYMENT_FAILED`. The platform stopped them after failed charges.
+  - 17 have `SUBSCRIPTION_CANCELED` as their last activity, with no failure before it. In all
+    17 the activity's `individual` id equals the order's `fromAccount` or `createdByAccount`
+    id, so the contributor cancelled. The ids were compared, never printed.
   - 1 has only `ORDER_PROCESSED` and cannot be classified.
 - The sampled ERROR orders show repeated `ORDER_PAYMENT_FAILED` / `PAYMENT_FAILED`. Some ERROR
   and PAUSED orders have an empty activity list, so the history is not complete for every order.
@@ -44,21 +46,23 @@ webpack as the sample collective:
 
 Guesses, not yet checked:
 
-- That a `SUBSCRIPTION_CANCELED` whose `individual` is set was done by the contributor and not
-  by a collective admin.
 - That the 40-order sample's mix holds across all 2,256 cancelled orders.
 - That showing the page to clients falls under the §13(b) carve-out.
 
 ## Decisions taken here
 
-- **Failed charge or chosen cancellation.** These come from the order's activities, never from
-  its status alone:
-  - *Charge failed*: the last activity before the order stopped is `PAYMENT_FAILED` or
-    `ORDER_PAYMENT_FAILED`, whatever the status (ERROR, CANCELLED, EXPIRED).
-  - *Cancelled by choice*: `SUBSCRIPTION_CANCELED` with no failed payment since the last
-    `ORDER_PROCESSED`.
-  - *Paused*: status PAUSED with no failed payment.
-  - *Unknown*: anything else, including an empty history.
+- **Failed charge or chosen cancellation.** A recurring order has *stopped* when its status is
+  ERROR, PAUSED, EXPIRED, REJECTED, DISPUTED or CANCELLED. Its *last activity* is the one with
+  the latest `createdAt` in its `activities`. The class comes from the activities, never from
+  the status alone, and the first rule that matches wins:
+  - *Charge failed*: the last activity is `PAYMENT_FAILED` or `ORDER_PAYMENT_FAILED`, whatever
+    the status.
+  - *Cancelled by choice*: the last activity is `SUBSCRIPTION_CANCELED`, its `individual` id
+    equals the order's `fromAccount` or `createdByAccount` id, and no failed payment comes after
+    the last `ORDER_PROCESSED`.
+  - *Paused*: status PAUSED.
+  - *Unknown*: anything else. That includes an empty history, and a `SUBSCRIPTION_CANCELED` by
+    anyone other than the contributor, such as an admin.
 
   Unknown is shown as its own count, never folded into another. Each class opens the orders and
   activities that put an order in it.
@@ -87,8 +91,10 @@ ceiling, the work stops at what is proved.
   and the API's converted amounts; do not build our own exchange rates.
 - **Refunds and disputes** change "what came in". Count them as their own movements and do not
   net them silently.
-- **Who cancelled.** Telling the contributor apart from an admin needs the order's `fromAccount`
-  matched against the activity's `individual`. Compare ids only, never print them.
+- **Who cancelled.** The rule above matches the activity's `individual` against the order's
+  `fromAccount` and `createdByAccount`. Compare ids only, never print them, and do not try to
+  tell an admin from anyone else: a cancellation by someone other than the contributor goes to
+  Unknown.
 - **Generalising to Stripe.** The sample stays Open Collective. A Stripe version is a later
   project, not a card in this one.
 
