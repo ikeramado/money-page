@@ -96,6 +96,14 @@ Guesses, not yet checked:
   - *Recoverable per month*: the stopped-per-month amount of the *charge failed* class, named
     as money that failed rather than money that left.
   Each number opens the rows that make it up, like every other figure.
+- **Charts and what a business would do.** Below the headline, tiles restate the figures and
+  three charts split them: came in and fees by month, each row in the month of its own date;
+  stopped per month by the month of the order's last activity and by class; and contributions
+  counted by fee-share bin (0-5, 5-10, 10-15, 15-20, 20-30, 30-50 and above 50%, a share on an
+  edge going to the lower bin, so the bins above 20% hold exactly the contributions over the
+  threshold). Each chart adds up to the figure it splits. Three cards then restate the fee,
+  failed-charge and cancelled-by-choice numbers, and name the usual fix for a business that
+  bills through Stripe; the fix is advice, not a figure.
 - **Deployment.** Everything runs on the owner's GitHub account, free for a public repo, with
   no other account and no secret beyond the workflow's own `GITHUB_TOKEN`:
   - On each push to main, a GitHub Actions workflow builds one Docker image from the repo, runs
@@ -153,8 +161,8 @@ ceiling, the work stops at what is proved.
 - Writing back to Open Collective, contacting contributors, or sending reminders.
 - Any hosting account other than GitHub, a paid service, Kubernetes or Compose, or a secret
   the owner has to create.
-- More than one collective in the first version, and logins, dashboards, charts beyond what a
-  figure needs, or a backend running all the time.
+- More than one collective in the first version, and logins, charts of anything the figures
+  do not hold, or a backend running all the time.
 
 ## Decision
 
