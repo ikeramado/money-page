@@ -137,13 +137,15 @@ class ReadmeTest(unittest.TestCase):
                 re.match(r"(?i)(ENV|ARG)\s+\S*(SECRET|TOKEN|PASSWORD|KEY|CREDENTIAL)", line),
                 line,
             )
-        users = [l.split()[1] for l in docker.splitlines() if l.startswith("USER ")]
+        stripped = [l.strip() for l in docker.splitlines()]
+        users = [l.split()[1] for l in stripped if re.match(r"(?i)USER\s", l)]
         self.assertTrue(users)
         self.assertNotIn(users[-1].split(":")[0], ("root", "0"))
         for name in ("build.yml", "daily.yml"):
             wf = read(".github", "workflows", name)
             self.assertEqual(secrets_in(wf), {"GITHUB_TOKEN"})
             run = [l for l in wf.splitlines() if "docker run" in l]
+            self.assertTrue(run, name)
             for l in run:
                 self.assertNotRegex(l, r"(--env|-e)\b")
 
