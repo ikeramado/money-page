@@ -1,4 +1,4 @@
-# Decision page: Open Collective money page
+# Decision page: Money that slips away (Open Collective)
 
 ## Problem
 
@@ -8,6 +8,10 @@ contributions stopped being charged. Each figure means adding up hundreds of tra
 hand, and nothing on the platform tells a failed charge apart from a contributor who chose to
 leave. The page is also the owner's portfolio sample for Upwork clients who take payments
 through Stripe, so it has to show a method that carries over to a Stripe account.
+
+The page's story is where the money slips away between the promise and the bank. Fees take a
+share of each contribution, and for many small contributions that share is large. Recurring
+contributions stop, and part of what stops is failed charges that could have been recovered.
 
 ## Evidence
 
@@ -43,6 +47,10 @@ webpack as the sample collective:
   - §11 and §8 forbid publishing third parties' personal information.
   - The ToS says nothing about rate limits. The API documentation was not read: the fetch was
     refused.
+- Fee share, checked against the API on 2026-12-21: webpack's 1,000 most recent transactions
+  (any kind, no key, the same `group` join as the fees above) hold 326 contributions with a
+  positive amount, all in USD. 187 of them lost more than 20% of their amount to the fees of
+  their own group. The owner had found the same 187 of 326 before step 0.
 
 Guesses, not yet checked:
 
@@ -73,6 +81,21 @@ Guesses, not yet checked:
   every figure back to opencollective.com and names Open Collective as the source. Its
   portfolio use is judged against §13(b); asking Open Collective is the human's call, and ride
   never contacts them.
+- **Where the money slips away.** The page opens with one headline over the 365-day period:
+  promised, came in, lost to fees, and stopped arriving per month. Then three measures:
+  - *Fee share per contribution*: the sum of the fees whose `group` matches the contribution,
+    divided by the contribution's amount, both in the collective's currency. A figure with
+    another currency is refused, as it is everywhere else. The contributions are those of
+    "came in" with an amount above 0; a contribution of 0 has no share and is left out. The page
+    shows how many of them lost more than 20%, out of all of them, and the fees those
+    contributions paid. The 20% threshold is fixed, and the page states it.
+  - *Stopped per month*: each stopped recurring order counts at its monthly amount (MONTHLY as
+    is, QUARTERLY divided by 3, YEARLY divided by 12, rounded down to the cent). Only orders
+    whose last activity falls in the period count. Orders with an empty history are listed but
+    left out of the amount, because their stop date is unknown. The amount is split by class.
+  - *Recoverable per month*: the stopped-per-month amount of the *charge failed* class, named
+    as money that failed rather than money that left.
+  Each number opens the rows that make it up, like every other figure.
 - **Deployment.** Everything runs on the owner's GitHub account, free for a public repo, with
   no other account and no secret beyond the workflow's own `GITHUB_TOKEN`:
   - On each push to main, a GitHub Actions workflow builds one Docker image from the repo, runs
@@ -132,8 +155,9 @@ ceiling, the work stops at what is proved.
 
 ## Decision
 
-**Go**, for one collective (webpack), from a snapshot of the public API, built as a Docker image
-on GitHub Actions and published daily to GitHub Pages. The two open questions
-are settled above as rules the criteria check. Still for the human: whether to ask Open
+**Go**, for one collective (webpack), told as where the money slips away, from a snapshot of the public API, built as a Docker image
+on GitHub Actions and published daily to GitHub Pages. The open questions (how to tell a failed
+charge from a chosen cancellation, the terms of use, and how to measure what slips away) are
+settled above as rules the criteria check. Still for the human: whether to ask Open
 Collective about the portfolio use before showing the page to a client, and, once, making the
 GitHub repo public and setting its Pages source to GitHub Actions.
