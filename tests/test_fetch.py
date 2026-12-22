@@ -220,7 +220,34 @@ class FetchTest(unittest.TestCase):
         self.assert_bad_page(m, "recurring_orders", "an activity")
 
     def test_default_endpoint_in_header(self):
-        self.assertEqual(fetch.ENDPOINT, "https://api.opencollective.com/graphql/v2")
+        urls = []
+
+        class Resp:
+            headers = {}
+
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return self.body
+
+        def fake_urlopen(req, timeout=None):
+            urls.append(req.full_url)
+            req_body = json.loads(req.data)
+            return Resp(valid(query_name(req_body["query"])))
+
+        snap = fetch.fetch_snapshot("webpack", str(self.path), urlopen=fake_urlopen,
+                                    sleep=self.sleeps.append, log=self.logs.append)
+        self.assertTrue(urls)
+        self.assertEqual(set(urls), {"https://api.opencollective.com/graphql/v2"})
+        self.assertEqual(snap["header"]["endpoint"],
+                         "https://api.opencollective.com/graphql/v2")
 
 
 class FixtureSnapshotTest(unittest.TestCase):
