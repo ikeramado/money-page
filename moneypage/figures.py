@@ -91,10 +91,8 @@ def unmatched_fees(snap):
 
 
 def refunds(snap):
-    return [
-        t for t in snap["transactions"]
-        if t["isRefund"] or t["kind"] == "REFUND"
-    ]
+    # REFUND is not a TransactionKind in the API: refunds come from isRefund.
+    return [t for t in snap["transactions"] if t["isRefund"]]
 
 
 def promised(snap):

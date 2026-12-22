@@ -98,6 +98,16 @@ class RefundTest(unittest.TestCase):
         self.assertNotIn("t6", [t["id"] for t in figures.came_in(snap).rows])
 
 
+    def test_refunds_come_from_isrefund_only(self):
+        snap = load()
+        odd = copy.deepcopy(snap["transactions"][0])
+        odd["id"] = "odd"
+        odd["kind"] = "REFUND"
+        odd["isRefund"] = False
+        snap["transactions"].append(odd)
+        self.assertEqual([t["id"] for t in figures.refunds(snap)], ["t6"])
+
+
 class CurrencyTest(unittest.TestCase):
     def test_mismatch_raises_naming_row(self):
         snap = load()
