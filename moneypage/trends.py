@@ -71,3 +71,14 @@ def fee_share_bins(snap):
     for s in leak.fee_shares(snap):
         counts[_bin_of(Fraction(s.share))] += 1
     return [(lo, hi, counts[(lo, hi)]) for lo, hi in FEE_BINS]
+
+
+def fee_share_bin_averages(snap):
+    """The average contribution amount in cents per fee-share bin, None for an empty bin."""
+    sums = dict.fromkeys(FEE_BINS, 0)
+    counts = dict.fromkeys(FEE_BINS, 0)
+    for s in leak.fee_shares(snap):
+        b = _bin_of(Fraction(s.share))
+        sums[b] += s.contribution["amount"]["valueInCents"]
+        counts[b] += 1
+    return [sums[b] // counts[b] if counts[b] else None for b in FEE_BINS]
