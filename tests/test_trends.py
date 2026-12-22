@@ -121,11 +121,15 @@ class ChartsOnPageTest(unittest.TestCase):
         self.assertEqual(part.count('class="threshold"'), 1)
         self.assertEqual(part.count("<rect"), sum(1 for _, _, n in trends.fee_share_bins(self.snap) if n))
 
+    def story(self):
+        start = self.html.index('<div class="story" id="story">')
+        return self.html[start:self.html.index("<!-- /story -->", start)]
+
     def test_story_restates_the_figures(self):
-        m = re.search(r'<div class="story" id="story">(.*?)</div></div>', self.html, re.S)
-        self.assertIsNotNone(m)
-        story = self.html[m.start():]
+        story = self.story()
+        self.assertEqual(story.count('<div class="card"'), 3)
         sm = leak.stopped_monthly(self.snap)
+        fl = leak.fee_leak(self.snap)
         cur = self.snap["header"]["currency"]
         self.assertIn(page.grouped(leak.recoverable_cents(sm), cur) + " per month", story)
         self.assertIn(page.grouped(sm.class_cents(classify.CANCELLED_BY_CHOICE), cur)
@@ -133,6 +137,25 @@ class ChartsOnPageTest(unittest.TestCase):
         came = figures.came_in(self.snap).total_cents
         fee = figures.fees(self.snap).total_cents
         self.assertIn("%.1f%% of what came in" % (100.0 * fee / came), story)
+        self.assertIn("%s of %s contributions lost more than 20%% to fees"
+                      % (page._count(len(fl.over)), page._count(fl.contributions)), story)
+
+    def fee_title(self, amounts_over, amounts_rest):
+        txs = []
+        for i, cents in enumerate(amounts_over):
+            txs += [tx("o%d" % i, "CONTRIBUTION", "CREDIT", "go%d" % i, cents),
+                    tx("of%d" % i, "HOST_FEE", "DEBIT", "go%d" % i, -cents // 2)]
+        for i, cents in enumerate(amounts_rest):
+            txs.append(tx("r%d" % i, "CONTRIBUTION", "CREDIT", "gr%d" % i, cents))
+        snap = {"header": HEADER, "orders": [], "transactions": txs}
+        story = page._story(snap, "USD")
+        return re.search(r"<h3>(.*?)</h3>", story).group(1)
+
+    def test_fee_title_follows_the_averages(self):
+        self.assertEqual(self.fee_title([500], [5000]),
+                         "Fees took the biggest share of the smaller contributions")
+        self.assertEqual(self.fee_title([5000], [500]), "Where fees took more than a fifth")
+        self.assertEqual(self.fee_title([1000], [1000]), "Where fees took more than a fifth")
 
     def test_axis_ticks_are_round(self):
         self.assertEqual(page._ticks(0), [0, 1])

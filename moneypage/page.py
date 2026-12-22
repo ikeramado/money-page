@@ -435,16 +435,20 @@ def _story(snap, cur):
     failed = leak.recoverable_cents(sm)
     chose = sm.class_cents(classify.CANCELLED_BY_CHOICE)
     total = sm.total_cents()
+    over_avg, rest_avg = avg(over_amounts), avg(rest_amounts)
+    fee_title = ("Fees took the biggest share of the smaller contributions"
+                 if over_amounts and rest_amounts and over_avg < rest_avg
+                 else "Where fees took more than a fifth")
     cards = [
-        ("--s2", "%s of what came in" % _share(fee, came), "Fees bite hardest on small payments",
+        ("--s2", "%s of what came in" % _share(fee, came), fee_title,
          "%s of %s contributions lost more than 20%% to fees. They averaged %s, against %s "
          "for the rest." % (_count(len(fl.over)), _count(fl.contributions),
-                            money(avg(over_amounts), cur), money(avg(rest_amounts), cur)),
-         "On Stripe: set a minimum amount, or steer buyers to yearly plans, which pay the "
-         "per-charge part of the fee once instead of twelve times."),
+                            money(over_avg, cur), money(rest_avg, cur)),
+         "On Stripe: where the processor charges a fixed amount per charge, a minimum amount "
+         "or a yearly plan means fewer charges carry that fixed part."),
         ("--s2", "%s per month" % grouped(failed, cur), "Not everyone who stopped chose to leave",
-         "%s of the monthly money that stopped did so after a failed charge. Nobody decided "
-         "to leave: a card expired or was declined." % _share(failed, total),
+         "%s of the monthly money that stopped did so after a failed charge, not after a "
+         "cancellation." % _share(failed, total),
          "On Stripe: retry failed charges on a schedule and ask for an updated card before "
          "the subscription is cancelled."),
         ("--s1", "%s per month" % grouped(chose, cur), "The part only the product wins back",
@@ -456,7 +460,7 @@ def _story(snap, cur):
         '<div class="card" style="--c: var(%s)"><div class="big">%s</div><h3>%s</h3>'
         '<p>%s</p><p class="do">%s</p></div>' % (var, _e(big), _e(title), _e(fact), _e(do))
         for var, big, title, fact, do in cards)
-    return '<div class="story" id="story">%s</div>' % html
+    return '<div class="story" id="story">%s</div><!-- /story -->' % html
 
 
 def _overview(snap, cur):
