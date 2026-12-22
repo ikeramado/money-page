@@ -23,6 +23,11 @@ class MainTest(unittest.TestCase):
             self.assertIn("2026-12-01", f.read())
         self.assertEqual(os.listdir(self.out), ["index.html"])
 
+    def test_built_page_is_readable_by_everyone(self):
+        self.assertEqual(main(["build", "--snapshot", FIXTURE, "--out", self.out]), 0)
+        mode = os.stat(os.path.join(self.out, "index.html")).st_mode & 0o777
+        self.assertEqual(mode, 0o644)
+
     def test_build_missing_snapshot_fails_and_keeps_out(self):
         with open(os.path.join(self.out, "index.html"), "w") as f:
             f.write("old")
