@@ -142,7 +142,7 @@ class HeadlineTest(unittest.TestCase):
 
     def test_fee_share_section_lists_exactly_the_counted_rows(self):
         fl = leak.fee_leak(self.snap)
-        self.assertIn("Lost more than 20%% to fees: %d of %d contributions" % (
+        self.assertIn("Lost more than 20%% to fees: %s of %s contributions" % (
             len(fl.over), fl.contributions), self.html)
         sec = re.search(r'<details id="leak-fee-share">(.*?)</details>', self.html, re.S).group(1)
         self.assertEqual(sec.count("<li>"), len(fl.over))

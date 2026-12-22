@@ -63,7 +63,7 @@ def has_word(text, word):
 
 
 def money(cents):
-    return "%d.%02d" % (cents // 100, cents % 100)
+    return "%s.%02d" % (format(cents // 100, ","), cents % 100)
 
 
 def strip_tags(html):
@@ -97,10 +97,10 @@ class PageTest(unittest.TestCase):
         self.assertFalse(has_word(self.text("figure-came-in"), fee.rows[0][0]["id"]))
         total = sum(len(v) for v in groups.values())
         self.assertGreaterEqual(total, 5)
-        self.assertIn("Stopped recurring: %d" % total, self.text("figure-stopped"))
+        self.assertIn("Stopped recurring: %s" % format(total, ","), self.text("figure-stopped"))
         for cls in classify.CLASSES:
             did = "stopped-" + cls.lower().replace("_", "-")
-            self.assertIn("%s: %d" % (page.CLASS_TITLES[cls], len(groups[cls])), self.text(did))
+            self.assertIn("%s: %s" % (page.CLASS_TITLES[cls], format(len(groups[cls]), ",")), self.text(did))
             for o, _ in groups[cls]:
                 self.assertTrue(has_word(self.text(did), o["id"]), (cls, o["id"]))
                 self.assertTrue(has_word(self.text("figure-stopped"), o["id"]))
@@ -243,7 +243,7 @@ class OverviewTest(unittest.TestCase):
 
     def tiles(self):
         found = re.findall(
-            r'<li class="tile"><div class="label">(.*?)</div><div class="value">(.*?)</div>',
+            r'<li class="tile(?: leak)?"><div class="label">(.*?)</div><div class="value">(.*?)</div>',
             self.html)
         return dict(found)
 

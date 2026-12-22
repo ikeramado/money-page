@@ -96,13 +96,27 @@ class FeeBinsTest(unittest.TestCase):
         self.assertEqual(sum(n for _, _, n in bins), leak.fee_leak(snap).contributions)
 
 
+class FeeBinAveragesTest(unittest.TestCase):
+    def test_average_amount_per_bin(self):
+        snap = {"header": HEADER, "orders": [], "transactions": [
+            tx("a", "CONTRIBUTION", "CREDIT", "ga", 1000),
+            tx("b", "CONTRIBUTION", "CREDIT", "gb", 3001),
+            tx("c", "CONTRIBUTION", "CREDIT", "gc", 100),
+            tx("fc", "HOST_FEE", "DEBIT", "gc", -40),
+        ]}
+        avgs = trends.fee_share_bin_averages(snap)
+        self.assertEqual(avgs[0], 2000)
+        self.assertEqual(avgs[5], 100)
+        self.assertEqual(avgs[1], None)
+
+
 class ChartsOnPageTest(unittest.TestCase):
     def setUp(self):
         self.snap = load()
         self.html = page.render(self.snap)
 
     def card(self, cid):
-        m = re.search(r'<div class="card" id="%s">(.*?)</svg></div>' % cid, self.html, re.S)
+        m = re.search(r'<div class="figure" id="%s">(.*?)</svg></div>' % cid, self.html, re.S)
         self.assertIsNotNone(m, cid)
         return m.group(1)
 
@@ -121,24 +135,29 @@ class ChartsOnPageTest(unittest.TestCase):
         self.assertEqual(part.count('class="threshold"'), 1)
         self.assertEqual(part.count("<rect"), sum(1 for _, _, n in trends.fee_share_bins(self.snap) if n))
 
-    def story(self):
-        start = self.html.index('<div class="story" id="story">')
-        return self.html[start:self.html.index("<!-- /story -->", start)]
+    def chapter(self, sid):
+        start = self.html.index('<section class="chapter')
+        start = self.html.index('id="%s"' % sid, start)
+        return self.html[start:self.html.index("</section>", start)]
 
-    def test_story_restates_the_figures(self):
-        story = self.story()
-        self.assertEqual(story.count('<div class="card"'), 3)
+    def test_chapters_restate_the_figures(self):
         sm = leak.stopped_monthly(self.snap)
         fl = leak.fee_leak(self.snap)
         cur = self.snap["header"]["currency"]
-        self.assertIn(page.grouped(leak.recoverable_cents(sm), cur) + " per month", story)
-        self.assertIn(page.grouped(sm.class_cents(classify.CANCELLED_BY_CHOICE), cur)
-                      + " per month", story)
         came = figures.came_in(self.snap).total_cents
         fee = figures.fees(self.snap).total_cents
-        self.assertIn("%.1f%% of what came in" % (100.0 * fee / came), story)
-        self.assertIn("%s of %s contributions lost more than 20%% to fees"
-                      % (page._count(len(fl.over)), page._count(fl.contributions)), story)
+        fees = self.chapter("story-fees")
+        self.assertIn("Of %s contributions, %s lost more than 20%% to fees"
+                      % (page._count(fl.contributions), page._count(len(fl.over))), fees)
+        self.assertIn("fees took %.1f%%." % (100.0 * fee / came), fees)
+        self.assertIn('id="chart-fee-bins"', fees)
+        self.assertIn(page.grouped(leak.recoverable_cents(sm), cur) + " per month",
+                      self.chapter("story-failed"))
+        self.assertIn('id="chart-stopped"', self.chapter("story-failed"))
+        self.assertIn(page.grouped(sm.class_cents(classify.CANCELLED_BY_CHOICE), cur)
+                      + " per month", self.chapter("story-cancelled"))
+        for sid in ("story-fees", "story-failed", "story-cancelled"):
+            self.assertIn("<b>On Stripe:</b>", self.chapter(sid))
 
     def fee_title(self, amounts_over, amounts_rest):
         txs = []
@@ -148,14 +167,25 @@ class ChartsOnPageTest(unittest.TestCase):
         for i, cents in enumerate(amounts_rest):
             txs.append(tx("r%d" % i, "CONTRIBUTION", "CREDIT", "gr%d" % i, cents))
         snap = {"header": HEADER, "orders": [], "transactions": txs}
-        story = page._story(snap, "USD")
-        return re.search(r"<h3>(.*?)</h3>", story).group(1)
+        return page._stories(snap, "USD")[0][3]
 
     def test_fee_title_follows_the_averages(self):
         self.assertEqual(self.fee_title([500], [5000]),
-                         "Fees took the biggest share of the smaller contributions")
+                         "Fees took the biggest share of the smallest contributions")
         self.assertEqual(self.fee_title([5000], [500]), "Where fees took more than a fifth")
         self.assertEqual(self.fee_title([1000], [1000]), "Where fees took more than a fifth")
+
+    def test_fee_bins_label_counts_and_averages(self):
+        part = self.card("chart-fee-bins")
+        avgs = trends.fee_share_bin_averages(self.snap)
+        cur = self.snap["header"]["currency"]
+        shown = [a for a in avgs if a is not None]
+        self.assertTrue(shown)
+        for a in shown:
+            self.assertIn(">avg %s<" % page.money(a, cur), part)
+        for _lo, _hi, n in trends.fee_share_bins(self.snap):
+            if n:
+                self.assertIn(">%s<" % page._count(n), part)
 
     def test_axis_ticks_are_round(self):
         self.assertEqual(page._ticks(0), [0, 1])
