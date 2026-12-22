@@ -45,6 +45,21 @@ class DockerfileTest(unittest.TestCase):
         self.assertIn('CMD ["run", "--out", "/out"]', self.lines)
 
 
+    def test_dockerfile_source_label_and_comment(self):
+        labels = [l for l in self.lines if l.startswith("LABEL ")]
+        self.assertEqual(
+            labels,
+            ['LABEL org.opencontainers.image.source='
+             '"https://github.com/ikeramado/money-page"'],
+        )
+        comments = [
+            l for l in read("Dockerfile").splitlines() if l.startswith("#")
+        ]
+        self.assertTrue(comments)
+        for c in comments:
+            self.assertNotIn("GITHUB_TOKEN", c)
+
+
 class BuildWorkflowTest(unittest.TestCase):
     def setUp(self):
         self.text = read(".github", "workflows", "build.yml")
