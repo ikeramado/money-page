@@ -154,8 +154,13 @@ class PageTest(unittest.TestCase):
         self.assertIn("Open Collective", html)
         self.assertIn(self.snap["header"]["fetched_at"][:10], html)
         self.assertIn(figures.PROMISED_DEFINITION, html)
-        for did in FIGURE_IDS:
+        for did in FIGURE_IDS + ("leak-fee-share", "leak-stopped-monthly"):
             self.assertIn("https://opencollective.com/", self.text_with_links(did))
+        coll = self.snap["header"]["collective"]
+        self.assertIn("https://opencollective.com/%s/transactions" % coll,
+                      self.text_with_links("leak-fee-share"))
+        self.assertIn("https://opencollective.com/%s/manage/orders" % coll,
+                      self.text_with_links("leak-stopped-monthly"))
         names = []
 
         def walk(x):

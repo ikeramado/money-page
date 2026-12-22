@@ -90,7 +90,7 @@ def _percent(share):
     return "%.1f%%" % (float(share) * 100)
 
 
-def _fee_share_section(fl, cur):
+def _fee_share_section(fl, cur, snap):
     items = [
         "<li>%s · fees %s · share %s</li>" % (
             _tx_text(s.contribution, cur), _e(money(s.fee_cents, cur)), _e(_percent(s.share)))
@@ -98,11 +98,12 @@ def _fee_share_section(fl, cur):
     ]
     summary = "Lost more than 20%% to fees: %d of %d contributions, %s in fees" % (
         len(fl.over), fl.contributions, _e(money(fl.fees_cents, cur)))
-    body = "<p>%s</p>\n%s" % (_e(leak.FEE_SHARE_DEFINITION), _ul(items))
+    url = "https://opencollective.com/%s/transactions" % snap["header"]["collective"]
+    body = "<p>%s</p>\n<p>%s</p>\n%s" % (_e(leak.FEE_SHARE_DEFINITION), _link(url), _ul(items))
     return _details("leak-fee-share", summary, body)
 
 
-def _stopped_monthly_section(sm, cur):
+def _stopped_monthly_section(sm, cur, snap):
     inner = []
     for cls in classify.CLASSES:
         items = [
@@ -118,7 +119,9 @@ def _stopped_monthly_section(sm, cur):
     ])
     summary = "Stopped arriving: %s per month, %s of it from failed charges" % (
         _e(money(sm.total_cents(), cur)), _e(money(leak.recoverable_cents(sm), cur)))
-    body = "<p>%s</p>\n%s\n%s" % (_e(leak.STOPPED_MONTHLY_DEFINITION), "\n".join(inner), not_counted)
+    url = "https://opencollective.com/%s/manage/orders" % snap["header"]["collective"]
+    body = "<p>%s</p>\n<p>%s</p>\n%s\n%s" % (
+        _e(leak.STOPPED_MONTHLY_DEFINITION), _link(url), "\n".join(inner), not_counted)
     return _details("leak-stopped-monthly", summary, body)
 
 
@@ -146,8 +149,8 @@ def render(snap):
     prom = figures.promised(snap)
     parts = [
         '<p id="headline"><strong>%s</strong></p>' % _e(headline(snap)),
-        _fee_share_section(leak.fee_leak(snap), cur),
-        _stopped_monthly_section(leak.stopped_monthly(snap), cur),
+        _fee_share_section(leak.fee_leak(snap), cur, snap),
+        _stopped_monthly_section(leak.stopped_monthly(snap), cur, snap),
         _simple_figure("figure-came-in", "Came in", came, [_tx_row(t, cur) for t in came.rows]),
         _simple_figure("figure-fees", "Fees", fee, [_tx_row(f, cur) for f, _ in fee.rows]),
         _simple_figure("figure-promised", "Promised", prom, [

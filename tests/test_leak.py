@@ -145,5 +145,35 @@ class HeadlineTest(unittest.TestCase):
         self.assertEqual(sec.count("<li>"), len(fl.over))
 
 
+class FeeShareRowsTest(unittest.TestCase):
+    """C16: the count and fee sum match the listed rows."""
+
+    def setUp(self):
+        snap = {"header": HEADER, "orders": [], "transactions": [
+            tx("c30", "CONTRIBUTION", "CREDIT", "g30", 1000),
+            tx("f30a", "PAYMENT_PROCESSOR_FEE", "DEBIT", "g30", -100),
+            tx("f30b", "HOST_FEE", "DEBIT", "g30", -200),
+            tx("c50", "CONTRIBUTION", "CREDIT", "g50", 2000),
+            tx("f50", "HOST_FEE", "DEBIT", "g50", -1005),
+            tx("c10", "CONTRIBUTION", "CREDIT", "g10", 1000),
+            tx("f10", "HOST_FEE", "DEBIT", "g10", -100),
+        ]}
+        self.html = page.render(snap)
+
+    def test_fee_summary_equals_fees_in_listed_rows(self):
+        cur = "USD"
+        sec = re.search(r'<details id="leak-fee-share">(.*?)</details>', self.html, re.S).group(1)
+        summary = re.search(r"<summary>(.*?)</summary>", sec, re.S).group(1)
+        m = re.search(r"(\d+) of (\d+) contributions, (-?\d+)\.(\d\d) " + cur + " in fees", summary)
+        self.assertIsNotNone(m)
+        summary_cents = int(m.group(3)) * 100 + int(m.group(4))
+        rows = re.findall(r"<li>(.*?)</li>", sec, re.S)
+        self.assertGreater(len(rows), 0)
+        self.assertEqual(int(m.group(1)), len(rows))
+        row_fees = [re.search(r"fees (\d+)\.(\d\d) " + cur, r) for r in rows]
+        self.assertNotIn(None, row_fees)
+        self.assertEqual(summary_cents, sum(int(f.group(1)) * 100 + int(f.group(2)) for f in row_fees))
+
+
 if __name__ == "__main__":
     unittest.main()
