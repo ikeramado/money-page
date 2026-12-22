@@ -73,6 +73,19 @@ Guesses, not yet checked:
   every figure back to opencollective.com and names Open Collective as the source. Its
   portfolio use is judged against §13(b); asking Open Collective is the human's call, and ride
   never contacts them.
+- **Deployment.** Everything runs on the owner's GitHub account, free for a public repo, with
+  no other account and no secret beyond the workflow's own `GITHUB_TOKEN`:
+  - On each push to main, a GitHub Actions workflow builds one Docker image from the repo, runs
+    the tests inside it, and pushes it to GitHub Container Registry (`ghcr.io`), tagged with the
+    commit and `latest`.
+  - Once a day, and by hand when wanted, a second workflow runs that image. The image fetches a
+    snapshot, builds the page into a folder, and the workflow publishes the folder to GitHub
+    Pages. The public URL is the proof the client sees.
+  - A failed fetch (C8) fails the job before it publishes, so the page online stays as it was
+    and the failure shows red in Actions.
+  - The same image runs anywhere with `docker run`, and writes the built page to a mounted
+    folder. The README says how, so a client sees it can run on their own servers.
+  - The image holds only Python 3.12 and the project's code, and runs as a non-root user.
 
 ## Appetite
 
@@ -96,6 +109,13 @@ ceiling, the work stops at what is proved.
   `fromAccount` and `createdByAccount`. Compare ids only, never print them, and do not try to
   tell an admin from anyone else: a cancellation by someone other than the contributor goes to
   Unknown.
+- **Docker and GitHub in the line's check.** The check runs in a sandbox with no Docker daemon,
+  no network and no GitHub, so it cannot build the image or run a workflow. The entry point is
+  tested in Python with a fake fetcher, and the Dockerfile and workflows are tested as files.
+  The first green run of each workflow and the public URL are checked by the human, once.
+- **A full fetch every day.** With no stored snapshot, each daily run fetches everything again:
+  about 60 requests for webpack at 10 a minute, so roughly 7 minutes. Keep the job's timeout at
+  30 minutes, and do not add a cache between runs unless a run comes near it.
 - **Generalising to Stripe.** The sample stays Open Collective. A Stripe version is a later
   project, not a card in this one.
 
@@ -105,11 +125,15 @@ ceiling, the work stops at what is proved.
 - Any person's name, slug, avatar, email or logo, on the page or in the stored snapshot.
 - Scraping the website, or using an account, token or private API.
 - Writing back to Open Collective, contacting contributors, or sending reminders.
+- Any hosting account other than GitHub, a paid service, Kubernetes or Compose, or a secret
+  the owner has to create.
 - More than one collective in the first version, and logins, dashboards, charts beyond what a
   figure needs, or a backend running all the time.
 
 ## Decision
 
-**Go**, for one collective (webpack), from a snapshot of the public API. The two open questions
+**Go**, for one collective (webpack), from a snapshot of the public API, built as a Docker image
+on GitHub Actions and published daily to GitHub Pages. The two open questions
 are settled above as rules the criteria check. Still for the human: whether to ask Open
-Collective about the portfolio use before showing the page to a client.
+Collective about the portfolio use before showing the page to a client, and, once, making the
+GitHub repo public and setting its Pages source to GitHub Actions.
