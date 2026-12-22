@@ -118,13 +118,34 @@ class ReadmeTest(unittest.TestCase):
         m = re.search(r"sample of (\d+) cancelled.*?(\d+) had stopped.*?(\d+) had been cancelled.*?and (\d+) had only", sec)
         self.assertIsNotNone(m)
         total, failed, chosen, unknown = map(int, m.groups())
-        self.assertEqual(failed + chosen + unknown, total)
+        p = re.search(r"(None|\d+) was paused", sec)
+        self.assertIsNotNone(p)
+        paused = 0 if p.group(1) == "None" else int(p.group(1))
+        self.assertEqual(failed + chosen + paused + unknown, total)
 
     def test_image_secret_claim(self):
         sec = " ".join(readme_section(self.text, "How it runs").split())
-        self.assertNotIn("holds no secret", sec)
         self.assertIn("no long-lived secret or stored credential", sec)
         self.assertIn("short-lived `GITHUB_TOKEN`", sec)
+
+        # The claim is backed by the files: no credential is baked into
+        # the image, and the image never runs as root.
+        docker = read("Dockerfile")
+        for line in docker.splitlines():
+            line = line.strip()
+            self.assertFalse(
+                re.match(r"(?i)(ENV|ARG)\s+\S*(SECRET|TOKEN|PASSWORD|KEY|CREDENTIAL)", line),
+                line,
+            )
+        users = [l.split()[1] for l in docker.splitlines() if l.startswith("USER ")]
+        self.assertTrue(users)
+        self.assertNotIn(users[-1].split(":")[0], ("root", "0"))
+        for name in ("build.yml", "daily.yml"):
+            wf = read(".github", "workflows", name)
+            self.assertEqual(secrets_in(wf), {"GITHUB_TOKEN"})
+            run = [l for l in wf.splitlines() if "docker run" in l]
+            for l in run:
+                self.assertNotRegex(l, r"(--env|-e)\b")
 
     def test_run_the_image_section(self):
         sec = readme_section(self.text, "Run the image")
