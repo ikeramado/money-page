@@ -20,6 +20,9 @@ def _build(snapshot_path, out):
             f.write(html)
             f.flush()
             os.fsync(f.fileno())
+        # mkstemp creates the file 0600; a published page must be readable by
+        # the web server and the Pages upload, which may run as another user.
+        os.chmod(tmp, 0o644)
         os.replace(tmp, os.path.join(out, "index.html"))
     except BaseException:
         if os.path.exists(tmp):
