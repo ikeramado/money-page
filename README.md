@@ -14,6 +14,10 @@ evidence for these two are in `docs/decision-page.md`.
 The page opens with one headline over the last 365 days: promised, came in, lost to fees, and
 stopped arriving per month, with the part from failed charges. Below it:
 
+- **Charts.** Came in and fees by month, stopped per month by month and cause, and
+  contributions counted by the share fees took. Each chart adds up to the figure it splits.
+- **What a business on Stripe would do.** The fee, failed-charge and cancelled numbers again,
+  each with the usual fix for a business that bills through Stripe.
 - **Fee share.** How many contributions lost more than 20% to fees, out of how many, and each
   one with its share.
 - **Stopped per month.** The monthly amount of recurring contributions that stopped in the

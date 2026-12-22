@@ -263,7 +263,7 @@ class OverviewTest(unittest.TestCase):
         self.assertEqual(tiles["From failed charges"],
                          page.grouped(leak.recoverable_cents(sm), self.cur) + " /mo")
         self.assertEqual(tiles["Over 20% lost to fees"],
-                         "%d of %d" % (len(fl.over), fl.contributions))
+                         "%s of %s" % (page._count(len(fl.over)), page._count(fl.contributions)))
 
     def bar(self, label):
         m = re.search(r'<div class="bar" role="img" aria-label="%s">(.*?)</div>'
