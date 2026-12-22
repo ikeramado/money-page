@@ -137,6 +137,18 @@ class DailyWorkflowTest(unittest.TestCase):
         )
 
 
+    def test_build_trigger_runs_the_image_of_the_built_commit(self):
+        self.assertRegex(
+            self.text,
+            r"(?m)^          TAG: \$\{\{ github\.event_name == 'workflow_run' "
+            r"&& github\.event\.workflow_run\.head_sha \|\| 'latest' \}\}\n",
+        )
+        run_line = [l for l in self.text.splitlines() if "docker run" in l]
+        self.assertEqual(len(run_line), 1)
+        self.assertTrue(run_line[0].rstrip().endswith('"$IMAGE:$TAG"'))
+        self.assertNotIn(":latest", run_line[0])
+
+
 class ReadmeTest(unittest.TestCase):
     def setUp(self):
         self.text = read("README.md")

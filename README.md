@@ -63,7 +63,8 @@ in `docs/criteria.md`.
 - **On each push to main**, GitHub Actions builds the Docker image, runs the test suite
   inside it, and only then pushes it to `ghcr.io`, tagged with the commit and `latest`.
 - **Once a day, and after each build that pushed a new image**, a second workflow runs
-  that image, so a push never publishes with the image it replaces. The image fetches a
+  that image (after a build, the image tagged with that build's commit; otherwise `latest`).
+  The image fetches a
   fresh snapshot within the API's rate limit (10 requests a minute without a key), builds
   the page and publishes it to GitHub Pages.
 - **When the fetch fails**, the run stops before publishing. The page online stays as it was,
