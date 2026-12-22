@@ -30,12 +30,14 @@ class FakeServer:
 
     def __init__(self, script):
         self.requests = []
+        self.agents = []
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 length = int(self.headers["Content-Length"])
                 req = json.loads(self.rfile.read(length))
+                outer.agents.append(self.headers.get("User-Agent"))
                 name = query_name(req["query"])
                 outer.requests.append((name, req["variables"]["offset"], req))
                 headers, body = script(len(outer.requests), name, req["variables"]["offset"])
@@ -120,7 +122,7 @@ class FetchTest(unittest.TestCase):
 
     def test_endless_pages_stop_at_max_pages(self):
         endless = {"data": {"account": {"transactions": {
-            "totalCount": 10 ** 9, "nodes": [{"id": "t"}]}}}}
+            "totalCount": 10 ** 9, "nodes": [{"id": "t", "amount": {}}]}}}}
         with unittest.mock.patch.object(fetch, "MAX_PAGES", 3):
             with self.assertRaises(fetch.FetchError) as ctx:
                 self.run_fetch(lambda n, name, offset: ({}, json.dumps(endless).encode()))
@@ -165,6 +167,57 @@ class FetchTest(unittest.TestCase):
         self.assertNotIn("extraField", dumped)
         self.assertEqual(len(snap["orders"]), 2)
         self.assertEqual(snap["orders"][0]["activities"][0]["individualId"], "a1")
+
+    def test_sends_user_agent_and_no_refund_kind(self):
+        self.run_fetch(lambda n, name, offset: ({}, valid(name)))
+        self.assertTrue(self.server.agents)
+        self.assertEqual(set(self.server.agents), {"moneypage/0.1"})
+        tx = [r for r in self.server.requests if r[0] == "transactions"][0][2]
+        self.assertNotIn("REFUND", tx["variables"]["kind"])
+        self.assertEqual(tx["variables"]["kind"],
+                         ["CONTRIBUTION", "PAYMENT_PROCESSOR_FEE", "HOST_FEE"])
+
+    def test_activities_are_a_collection_and_are_flattened(self):
+        for text in (fetch.QUERIES["recurring_orders"], fetch.QUERIES["onetime_orders"]):
+            self.assertIn("activities { nodes {", text)
+        snap = self.run_fetch(lambda n, name, offset: ({}, valid(name)))
+        acts = snap["orders"][0]["activities"]
+        self.assertEqual(acts, [{"type": "SUBSCRIPTION_CANCELED",
+                                 "createdAt": "2026-05-01T00:00:00Z", "individualId": "a1"}])
+
+    def assert_bad_page(self, mutate, name, what):
+        def script(n, qname, offset):
+            resp = json.loads(valid(qname))
+            if qname == name:
+                mutate(resp)
+            return {}, json.dumps(resp).encode()
+
+        with self.assertRaises(fetch.FetchError) as ctx:
+            self.run_fetch(script)
+        self.assertIn(name, str(ctx.exception))
+        self.assertIn("offset 0", str(ctx.exception))
+        self.assertIn(what, str(ctx.exception))
+        self.assertFalse(self.path.exists())
+
+    def test_node_not_object_raises(self):
+        def m(r):
+            r["data"]["account"]["transactions"]["nodes"][0] = "oops"
+        self.assert_bad_page(m, "transactions", "a node")
+
+    def test_amount_not_object_raises(self):
+        def m(r):
+            r["data"]["account"]["transactions"]["nodes"][0]["amount"] = 5
+        self.assert_bad_page(m, "transactions", "amount")
+
+    def test_activities_not_collection_raises(self):
+        def m(r):
+            r["data"]["account"]["orders"]["nodes"][0]["activities"] = []
+        self.assert_bad_page(m, "recurring_orders", "activities")
+
+    def test_activity_not_object_raises(self):
+        def m(r):
+            r["data"]["account"]["orders"]["nodes"][0]["activities"]["nodes"] = [3]
+        self.assert_bad_page(m, "recurring_orders", "an activity")
 
     def test_default_endpoint_in_header(self):
         self.assertEqual(fetch.ENDPOINT, "https://api.opencollective.com/graphql/v2")

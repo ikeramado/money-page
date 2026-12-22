@@ -15,9 +15,9 @@
    "amount": {"valueInCents": 500, "currency": "USD"},
    "fromAccount": {"id": "a1", "name": "Ada Example", "slug": "ada-example"},
    "createdByAccount": {"id": "a1", "name": "Ada Example", "slug": "ada-example"},
-   "activities": [
+   "activities": {"nodes": [
     {"type": "SUBSCRIPTION_CANCELED", "createdAt": "2026-05-01T00:00:00Z",
-     "individual": {"id": "a1", "name": "Ada Example", "slug": "ada-example"}}]}
+     "individual": {"id": "a1", "name": "Ada Example", "slug": "ada-example"}}]}}
  ]}}}},
  "onetime_orders": {"data": {"account": {"orders": {"totalCount": 1, "nodes": [
   {"id": "o2", "legacyId": 12, "status": "PAID", "frequency": "ONETIME",
@@ -25,6 +25,6 @@
    "amount": {"valueInCents": 1000, "currency": "USD"},
    "fromAccount": {"id": "a2", "name": "Bob Example", "slug": "bob-example"},
    "createdByAccount": {"id": "a2", "name": "Bob Example", "slug": "bob-example"},
-   "activities": []}
+   "activities": {"nodes": []}}
  ]}}}}
 }

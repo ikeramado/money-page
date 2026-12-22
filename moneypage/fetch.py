@@ -25,8 +25,9 @@ PAGE_SIZE = 100
 MAX_PAGES = 1000  # pages per query; reaching it raises FetchError
 REQUEST_TIMEOUT_SECONDS = 60
 PERIOD_DAYS = 365
+USER_AGENT = "moneypage/0.1"  # the API answers 403 to the default urllib agent
 
-TRANSACTION_KINDS = ["CONTRIBUTION", "PAYMENT_PROCESSOR_FEE", "HOST_FEE", "REFUND"]
+TRANSACTION_KINDS = ["CONTRIBUTION", "PAYMENT_PROCESSOR_FEE", "HOST_FEE"]
 RECURRING_STATUSES = [
     "ACTIVE", "ERROR", "PAUSED", "EXPIRED", "REJECTED", "DISPUTED", "CANCELLED",
 ]
@@ -57,7 +58,7 @@ QUERIES = {
         "        id legacyId status frequency createdAt " + _AMOUNT + "\n"
         "        fromAccount { id }\n"
         "        createdByAccount { id }\n"
-        "        activities { type createdAt individual { id } }\n"
+        "        activities { nodes { type createdAt individual { id } } }\n"
         "      }\n"
         "    }\n"
         "  }\n"
@@ -74,7 +75,7 @@ QUERIES = {
         "        id legacyId status frequency createdAt " + _AMOUNT + "\n"
         "        fromAccount { id }\n"
         "        createdByAccount { id }\n"
-        "        activities { type createdAt individual { id } }\n"
+        "        activities { nodes { type createdAt individual { id } } }\n"
         "      }\n"
         "    }\n"
         "  }\n"
@@ -136,7 +137,8 @@ def _request(name, query, variables, offset, endpoint, urlopen, sleep, now, log)
     for attempt in range(1, TRIES_PER_REQUEST + 1):
         req = urllib.request.Request(
             endpoint, data=body, method="POST",
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            headers={"Content-Type": "application/json", "Accept": "application/json",
+                     "User-Agent": USER_AGENT},
         )
         headers = None
         data = None
@@ -187,12 +189,33 @@ def _paginate(name, extra, collective, endpoint, urlopen, sleep, now, log):
                 or not isinstance(total, int)):
             raise FetchError("query %s at offset %d: response has no %s page"
                              % (name, offset, name))
+        _check_nodes(name, offset, page)
         nodes.extend(page)
         offset += len(page)
         if not page or offset >= total:
             return nodes
     raise FetchError("query %s at offset %d: stopped after %d pages"
                      % (name, offset, MAX_PAGES))
+
+
+def _check_nodes(name, offset, page):
+    """Raise FetchError unless every node and its nested parts have the expected shape."""
+    def bad(what):
+        raise FetchError("query %s at offset %d: %s is not an object" % (name, offset, what))
+
+    for node in page:
+        if not isinstance(node, dict):
+            bad("a node")
+        if not isinstance(node.get("amount"), dict):
+            bad("amount")
+        if "orders" not in name:
+            continue
+        acts = node.get("activities")
+        if not isinstance(acts, dict) or not isinstance(acts.get("nodes"), list):
+            bad("activities")
+        for a in acts["nodes"]:
+            if not isinstance(a, dict):
+                bad("an activity")
 
 
 def _amount(node):
@@ -219,7 +242,7 @@ def normalise_order(node):
     out["activities"] = [
         {"type": a.get("type"), "createdAt": a.get("createdAt"),
          "individualId": _id_of(a, "individual")}
-        for a in (node.get("activities") or [])
+        for a in node["activities"]["nodes"]
     ]
     return out
 

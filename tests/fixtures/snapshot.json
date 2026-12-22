@@ -9,7 +9,7 @@
   {"id": "t3", "kind": "HOST_FEE", "type": "DEBIT", "group": "g1", "isRefund": false, "createdAt": "2026-06-01T10:00:00Z", "amount": {"valueInCents": -50, "currency": "USD"}},
   {"id": "t4", "kind": "CONTRIBUTION", "type": "CREDIT", "group": "g2", "isRefund": false, "createdAt": "2026-07-01T10:00:00Z", "amount": {"valueInCents": 500, "currency": "USD"}},
   {"id": "t5", "kind": "HOST_FEE", "type": "DEBIT", "group": "g9", "isRefund": false, "createdAt": "2026-07-02T10:00:00Z", "amount": {"valueInCents": -25, "currency": "USD"}},
-  {"id": "t6", "kind": "REFUND", "type": "DEBIT", "group": "g3", "isRefund": true, "createdAt": "2026-08-01T10:00:00Z", "amount": {"valueInCents": -500, "currency": "USD"}}
+  {"id": "t6", "kind": "CONTRIBUTION", "type": "DEBIT", "group": "g3", "isRefund": true, "createdAt": "2026-08-01T10:00:00Z", "amount": {"valueInCents": -500, "currency": "USD"}}
  ],
  "orders": [
   {"id": "o1", "legacyId": 1, "status": "ACTIVE", "frequency": "MONTHLY", "createdAt": "2026-01-01T00:00:00Z", "amount": {"valueInCents": 500, "currency": "USD"}, "fromAccountId": "a1", "createdByAccountId": "a1", "activities": [{"type": "ORDER_PROCESSED", "createdAt": "2026-11-01T00:00:00Z", "individualId": "a1"}]},
