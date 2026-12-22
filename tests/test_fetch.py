@@ -1,0 +1,172 @@
+"""The fetcher: rate limit, retries, nameless snapshot."""
+
+import http.server
+import json
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from moneypage import fetch, snapshot
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+RESPONSES = json.loads((FIXTURES / "api_responses.json").read_text())
+FORBIDDEN_FIELDS = {"name", "slug", "imageUrl", "avatar", "email", "emails", "logo"}
+NAMES = ["Ada Example", "ada-example", "Bob Example", "bob-example",
+         "Hosty Example", "hosty-example", "ada@example.invalid", "example.invalid"]
+
+
+def query_name(query):
+    for name, text in fetch.QUERIES.items():
+        if query == text:
+            return name
+    return "unknown"
+
+
+class FakeServer:
+    """A fake API; `script(n, name, offset)` returns (headers, body bytes)."""
+
+    def __init__(self, script):
+        self.requests = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers["Content-Length"])
+                req = json.loads(self.rfile.read(length))
+                name = query_name(req["query"])
+                outer.requests.append((name, req["variables"]["offset"], req))
+                headers, body = script(len(outer.requests), name, req["variables"]["offset"])
+                self.send_response(200)
+                for k, v in headers.items():
+                    self.send_header(k, v)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = "http://127.0.0.1:%d/graphql/v2" % self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+    def count(self, name):
+        return len([r for r in self.requests if r[0] == name])
+
+
+def valid(name):
+    return json.dumps(RESPONSES[name]).encode()
+
+
+class FetchTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.path = Path(self.dir.name) / "snapshot.json"
+        self.sleeps = []
+        self.logs = []
+
+    def run_fetch(self, script):
+        server = FakeServer(script)
+        self.addCleanup(server.close)
+        self.server = server
+        return fetch.fetch_snapshot(
+            "webpack", str(self.path), endpoint=server.url,
+            sleep=self.sleeps.append, log=self.logs.append)
+
+    def test_recovers_after_two_empty_bodies(self):
+        def script(n, name, offset):
+            if n <= 2:
+                return {"x-ratelimit-limit": "10", "x-ratelimit-remaining": "0",
+                        "x-ratelimit-reset": "30"}, b""
+            return {}, valid(name)
+
+        snap = self.run_fetch(script)
+        self.assertEqual(self.server.count("transactions"), 3)
+        self.assertEqual(self.sleeps, [30, 30])
+        self.assertTrue(all(s <= 70 for s in self.sleeps))
+        self.assertEqual(snapshot.load(self.path), snap)
+        self.assertEqual(len(snap["transactions"]), 2)
+        self.assertTrue(self.logs[-1].startswith("fetched 2 transactions, 2 orders in "))
+
+    def test_five_failures_raise_and_keep_old_snapshot(self):
+        old = b'{"old": true}\n'
+        self.path.write_bytes(old)
+        with self.assertRaises(fetch.FetchError) as ctx:
+            self.run_fetch(lambda n, name, offset: ({}, b"<html>not json</html>"))
+        self.assertEqual(self.server.count("transactions"), 5)
+        self.assertEqual(len(self.server.requests), 5)
+        self.assertIn("transactions", str(ctx.exception))
+        self.assertIn("offset 0", str(ctx.exception))
+        self.assertEqual(self.path.read_bytes(), old)
+        self.assertEqual([p.name for p in Path(self.dir.name).iterdir()], ["snapshot.json"])
+
+    def test_long_reset_is_clamped_to_70(self):
+        reset = str(int(time.time()) + 300)
+
+        def script(n, name, offset):
+            return {"x-ratelimit-remaining": "0", "x-ratelimit-reset": reset}, valid(name)
+
+        self.run_fetch(script)
+        self.assertEqual(len(self.sleeps), 3)
+        self.assertEqual(self.sleeps, [70, 70, 70])
+
+    def test_selected_fields(self):
+        self.assertNotIn("slug", fetch.selected_fields(
+            "query Q($slug: String!) { account(slug: $slug) { id } }"))
+        got = fetch.selected_fields(
+            "query Q($slug: String!) { account(slug: $slug) { name fromAccount { slug } } }")
+        self.assertIn("name", got)
+        self.assertIn("slug", got)
+        self.assertNotIn("query", got)
+
+    def test_snapshot_is_nameless(self):
+        snap = self.run_fetch(lambda n, name, offset: ({}, valid(name)))
+        header = snap["header"]
+        self.assertEqual(header["endpoint"], self.server.url)
+        self.assertEqual(header["collective"], "webpack")
+        self.assertIn("fetched_at", header)
+        self.assertEqual(set(header["period"]), {"from", "to"})
+        self.assertEqual(set(header["queries"]), set(fetch.QUERIES))
+        self.assertTrue(header["queries"])
+        for text in header["queries"].values():
+            self.assertEqual(fetch.selected_fields(text) & FORBIDDEN_FIELDS, set())
+            self.assertNotIn('"', text)
+        for req in self.server.requests:
+            self.assertEqual(req[2]["variables"]["slug"], "webpack")
+        dumped = json.dumps(snap)
+        for name in NAMES:
+            self.assertNotIn(name, dumped)
+        self.assertNotIn("extraField", dumped)
+        self.assertEqual(len(snap["orders"]), 2)
+        self.assertEqual(snap["orders"][0]["activities"][0]["individualId"], "a1")
+
+    def test_default_endpoint_in_header(self):
+        self.assertEqual(fetch.ENDPOINT, "https://api.opencollective.com/graphql/v2")
+
+
+class FixtureSnapshotTest(unittest.TestCase):
+    def test_every_record_has_exactly_the_whitelisted_keys(self):
+        snap = snapshot.load(FIXTURES / "snapshot.json")
+        self.assertTrue(snap["transactions"])
+        self.assertTrue(snap["orders"])
+        tx_keys = {"id", "kind", "type", "group", "isRefund", "createdAt", "amount"}
+        order_keys = {"id", "legacyId", "status", "frequency", "createdAt", "amount",
+                      "fromAccountId", "createdByAccountId", "activities"}
+        for t in snap["transactions"]:
+            self.assertEqual(set(t), tx_keys)
+            self.assertEqual(set(t["amount"]), {"valueInCents", "currency"})
+        for o in snap["orders"]:
+            self.assertEqual(set(o), order_keys)
+            for a in o["activities"]:
+                self.assertEqual(set(a), {"type", "createdAt", "individualId"})
+
+
+if __name__ == "__main__":
+    unittest.main()
