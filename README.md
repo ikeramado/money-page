@@ -32,6 +32,9 @@ key. No person's name, slug, avatar, email or logo is fetched, stored or shown.
 
 Live page: https://ikeramado.github.io/money-page/ (published by the daily workflow).
 
+Image: `ghcr.io/ikeramado/money-page:latest`, the Docker image that builds the page (see
+"Run the image" below).
+
 ## How a stopped contribution is classified
 
 The order's status alone cannot tell a failed charge from a contributor who chose to leave, so

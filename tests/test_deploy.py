@@ -149,6 +149,11 @@ class ReadmeTest(unittest.TestCase):
             for l in run:
                 self.assertNotRegex(l, r"(--env|-e)\b")
 
+    def test_intro_names_live_url_and_image(self):
+        intro = self.text.split("\n## ", 1)[0]
+        self.assertIn("Live page: https://ikeramado.github.io/money-page/", intro)
+        self.assertIn("Image: `ghcr.io/ikeramado/money-page:latest`", intro)
+
     def test_run_the_image_section(self):
         sec = readme_section(self.text, "Run the image")
         mkdir_at = sec.index("mkdir -p site")
